@@ -1,522 +1,307 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>RJ VideoCall — /room/1008</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Video Call + Chat</title>
 
-<!-- Firebase compat -->
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 
+<!-- Styles -->
 <style>
-  :root{--accent:#0095f6;--bg-grad: linear-gradient(135deg,#f09433,#e6683c,#dc2743);}
-  html,body{height:100%;margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:var(--bg-grad);-webkit-font-smoothing:antialiased;}
-  .wrap{max-width:980px;margin:10px auto;padding:12px;box-sizing:border-box;}
-  .card{background:rgba(255,255,255,0.98);border-radius:12px;padding:12px;color:#111;box-shadow:0 6px 30px rgba(0,0,0,0.12)}
-  .header{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px;}
-  .header h2{margin:0;font-size:18px}
-  .row{display:flex;gap:8px;align-items:center}
-  input[type="text"], input[type="number"]{padding:10px;border-radius:8px;border:1px solid #ddd;flex:1}
-  button{padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:white;cursor:pointer;font-weight:600}
+body { margin:0; background:#000; font-family:Arial; height:100vh; display:flex; flex-direction:column; }
 
-  /* video */
-  .video-wrap{position:relative;margin-top:10px;height:60vh;border-radius:10px;overflow:hidden;background:#000;}
-  #remoteVideo{width:100%;height:100%;object-fit:cover;background:#000;display:block;}
-  #localVideo{
-    position:absolute;width:120px;height:160px;border-radius:10px;right:14px;bottom:120px;border:2px solid rgba(255,255,255,0.95);
-    background:#000;z-index:40;object-fit:cover;cursor:pointer;touch-action:none;transition:all .18s ease;}
-  #localVideo.min{ width:84px;height:112px;}
-  #remoteVideo.small{ position:absolute; right:14px; bottom:120px; width:140px; height:190px; z-index:30; border-radius:10px; border:2px solid rgba(255,255,255,0.9); object-fit:cover; }
+/* Room link */
+.room { background:#fff; text-align:center; padding:8px; font-size:14px; }
+.room input { width:90%; padding:6px; margin-top:6px; }
 
-  .controls{display:flex;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}
-  .controls button{flex:0 0 120px;padding:10px;border-radius:999px;background:rgba(0,0,0,0.6);color:#fff}
+/* Video Area */
+.video-area { position:relative; flex:1; background:#111; overflow:hidden; }
+#remoteVideo { width:100%; height:100%; object-fit:cover; }
+#localVideo {
+  position:absolute; right:10px; bottom:90px;
+  width:120px; height:160px; object-fit:cover;
+  border-radius:12px; border:2px solid #fff;
+  cursor:pointer; transition:.2s;
+}
+#localVideo.small { width:80px; height:110px; opacity:.85; }
 
-  /* chat */
-  .chat{margin-top:12px;background:rgba(255,255,255,0.98);border-radius:10px;padding:8px;display:flex;flex-direction:column;height:28vh}
-  .messages{flex:1;overflow:auto;padding:6px;display:flex;flex-direction:column;gap:8px}
-  .msg{max-width:72%;padding:8px;border-radius:10px;background:#f1f1f1;color:#111;word-break:break-word}
-  .msg.sent{align-self:flex-end;background:#dcf8c6}
-  .chat-input{display:flex;gap:8px;margin-top:8px;align-items:center}
-  .chat-input input[type="text"]{flex:1;padding:10px;border-radius:8px;border:1px solid #ddd}
-  .file-btn{padding:8px 10px;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
-  .note{font-size:12px;color:#666;margin-top:6px}
+/* Controls */
+.controls { background:#000; padding:10px; display:flex; gap:10px; justify-content:center; }
+.controls button {
+  background:#222; color:white; padding:10px; border:none;
+  border-radius:50px; font-size:18px;
+}
+.controls button.end { background:#e00000; }
 
-  .small-muted{font-size:12px;color:#666}
+/* Chat */
+.chat-section { background:#fff; padding:8px; border-radius:12px; max-height:260px; margin:8px; display:flex; flex-direction:column; }
+.messages { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+.msg { padding:8px; border-radius:10px; max-width:70%; }
+.sent { background:#dcf8c6; align-self:flex-end; }
+.received { background:#eee; align-self:flex-start; }
 
-  @media(max-width:720px){
-    .video-wrap{height:55vh}
-    #localVideo{right:8px;bottom:100px}
-  }
+.chat-input { display:flex; gap:8px; }
+.chat-input input[type="text"] { flex:1; padding:10px; border-radius:8px; border:1px solid #aaa; }
+.chat-input input[type="file"] { display:none; }
+
+.file-btn {
+  background:#007bff; padding:10px; color:#fff; border-radius:8px; cursor:pointer;
+}
+
+.send-btn {
+  background:#007bff; padding:10px; color:#fff; border:none; border-radius:8px;
+}
 </style>
 </head>
+
 <body>
-<div class="wrap">
-  <div class="card" role="main">
-    <div class="header">
-      <h2>RJ VideoCall — Room format: <code>/room/1008</code></h2>
-      <div class="small-muted">PIN = <strong>1008</strong> • Max 2 users</div>
-    </div>
 
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-      <input id="pinInput" type="text" placeholder="PIN (1008)" style="width:120px" value="1008" readonly>
-      <button id="hostBtn">Host</button>
-      <button id="joinBtn">Join</button>
-      <input id="hostPeerInput" type="text" placeholder="(optional) paste host peer id" style="width:240px">
-    </div>
+<!-- Room Link -->
+<div class="room">
+  Share this link:<br>
+  <input id="roomLink" readonly />
+</div>
 
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
-      <input id="roomLink" type="text" placeholder="Room link will appear here" readonly>
-      <button id="copyLinkBtn">Copy Link</button>
-    </div>
+<!-- Video Area -->
+<div class="video-area">
+  <video id="remoteVideo" autoplay playsinline></video>
+  <video id="localVideo" autoplay muted playsinline></video>
+</div>
 
-    <div class="video-wrap" id="videoWrap">
-      <video id="remoteVideo" autoplay playsinline></video>
-      <video id="localVideo" autoplay muted playsinline></video>
-    </div>
+<!-- Controls -->
+<div class="controls">
+  <button id="switchBtn">🔄</button>
+  <button id="muteBtn">🎤</button>
+  <button id="speakerBtn">🔊</button>
+  <button id="endBtn" class="end">❌</button>
+</div>
 
-    <div class="controls" role="toolbar" aria-label="call controls">
-      <button id="micBtn">🎤 Mute</button>
-      <button id="speakerBtn">🔊 Speaker</button>
-      <button id="flipBtn">🔄 Flip</button>
-      <button id="endBtn" style="background:#ff3b30">❌ End</button>
-    </div>
+<!-- Chat -->
+<div class="chat-section">
+  <div class="messages" id="messages"></div>
 
-    <div class="chat" aria-live="polite">
-      <div class="messages" id="messages" role="log" aria-relevant="additions"></div>
-      <div class="chat-input">
-        <input id="textInput" type="text" placeholder="Type a message..." aria-label="Message input">
-        <label class="file-btn" title="Send image/video">📎
-          <input id="fileInput" type="file" accept="image/*,video/*" style="display:none" aria-hidden="true">
-        </label>
-        <button id="sendBtn" style="background:var(--accent);color:#fff">Send</button>
-      </div>
-      <div class="note">Files limited to 8 MB. Works best on Chrome. If connection unstable, try lower video quality.</div>
-    </div>
+  <div class="chat-input">
+    <input type="text" id="msgText" placeholder="Message..." />
+    <label class="file-btn">📎
+      <input type="file" id="fileInput" accept="image/*,video/*" />
+    </label>
+    <button class="send-btn" id="sendBtn">Send</button>
   </div>
 </div>
 
 <script>
-/* ================== CONFIG ================== */
-/* Your Firebase config (as provided) */
+// ----------------------------
+// Firebase Config
+// ----------------------------
 const firebaseConfig = {
   apiKey: "AIzaSyCdaMeWKKI7P8_sNeVbjs4eRlnufQItlJI",
   authDomain: "video-call-a9749.firebaseapp.com",
   projectId: "video-call-a9749",
   storageBucket: "video-call-a9749.firebasestorage.app",
   messagingSenderId: "655086083238",
-  appId: "1:655086083238:web:ec14414fb08712aa696867",
-  measurementId: "G-4KR499NMHS"
+  appId: "1:655086083238:web:ec14414fb08712aa696867"
 };
+
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 
-/* =============== UI elements =============== */
-const pinInput = document.getElementById('pinInput');
-const hostBtn = document.getElementById('hostBtn');
-const joinBtn = document.getElementById('joinBtn');
-const hostPeerInput = document.getElementById('hostPeerInput');
-const roomLinkInput = document.getElementById('roomLink');
-const copyLinkBtn = document.getElementById('copyLinkBtn');
+// ----------------------------
+// Global Vars
+// ----------------------------
+let pc;
+let roomId;
+let localStream;
+let remoteStream = new MediaStream();
 
-const localVideo = document.getElementById('localVideo');
-const remoteVideo = document.getElementById('remoteVideo');
+let localVideo = document.getElementById("localVideo");
+let remoteVideo = document.getElementById("remoteVideo");
 
-const micBtn = document.getElementById('micBtn');
-const speakerBtn = document.getElementById('speakerBtn');
-const flipBtn = document.getElementById('flipBtn');
-const endBtn = document.getElementById('endBtn');
-
-const messagesDiv = document.getElementById('messages');
-const textInput = document.getElementById('textInput');
-const fileInput = document.getElementById('fileInput');
-const sendBtn = document.getElementById('sendBtn');
-
-/* =============== STATE =============== */
-let localStream = null;
-let pc = null;
-let roomId = null;
-let roomRef = null;
-let isHost = false;
-let connected = false;
-let listenRefs = [];
-let facing = 'user';
+let isMuted = false;
 let speakerOn = true;
-let muted = false;
+let facing = "user";
 
-/* =============== HELPERS =============== */
-function addMessage(content, sent=false, fileType=null){
-  const el = document.createElement('div');
-  el.className = 'msg ' + (sent ? 'sent' : 'received');
-  if(fileType){
-    if(fileType.startsWith('image')){
-      const img = document.createElement('img');
-      img.src = content;
-      img.style.maxWidth = '220px'; img.style.borderRadius='8px';
-      el.appendChild(img);
-    } else if(fileType.startsWith('video')){
-      const v = document.createElement('video');
-      v.src = content; v.controls = true; v.style.maxWidth='220px'; v.style.borderRadius='8px';
-      el.appendChild(v);
+// ----------------------------
+// Start
+// ----------------------------
+async function start() {
+  roomId = new URLSearchParams(location.search).get("room") || genRoomId();
+  setRoomLink(roomId);
+  await startCamera();
+  createPeer();
+  joinRoom(roomId);
+}
+start();
+
+function genRoomId() {
+  return Math.floor(Math.random() * 900000 + 100000).toString();
+}
+
+function setRoomLink(id) {
+  let link = location.origin + location.pathname + "?room=" + id;
+  document.getElementById("roomLink").value = link;
+}
+
+// ----------------------------
+// Camera Start
+// ----------------------------
+async function startCamera() {
+  localStream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: facing },
+    audio: true
+  });
+
+  localVideo.srcObject = localStream;
+}
+
+// ----------------------------
+// WebRTC
+// ----------------------------
+function createPeer() {
+  pc = new RTCPeerConnection({
+    iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  });
+
+  // Remote Stream
+  pc.ontrack = (e) => {
+    remoteStream.addTrack(e.track);
+    remoteVideo.srcObject = remoteStream;
+  };
+
+  // Local Tracks add
+  localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+  // ICE send to Firebase
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      db.ref("rooms/" + roomId + "/ice").push(JSON.stringify(e.candidate));
+    }
+  };
+}
+
+// ----------------------------
+// Join Room
+// ----------------------------
+async function joinRoom(id) {
+  const roomRef = db.ref("rooms/" + id);
+
+  // Caller
+  roomRef.once("value", async snap => {
+    if (snap.exists()) {
+      // Answerer
+      const offer = JSON.parse(snap.val().offer);
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      roomRef.update({ answer: JSON.stringify(answer) });
     } else {
-      el.textContent = '[file]';
+      // Creator
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      roomRef.set({
+        offer: JSON.stringify(offer)
+      });
     }
+  });
+
+  // Listen for answer
+  roomRef.child("answer").on("value", async snap => {
+    if (snap.exists()) {
+      const ans = JSON.parse(snap.val());
+      await pc.setRemoteDescription(new RTCSessionDescription(ans));
+    }
+  });
+
+  // Listen ICE
+  roomRef.child("ice").on("child_added", snap => {
+    let candidate = new RTCIceCandidate(JSON.parse(snap.val()));
+    pc.addIceCandidate(candidate).catch(()=>{});
+  });
+}
+
+// ----------------------------
+// Chat + Files
+// ----------------------------
+function addMsg(t, type) {
+  let div = document.createElement("div");
+  div.className = "msg " + type;
+
+  if (type === "received" && (t.startsWith("data:image") || t.startsWith("data:video"))) {
+    let tag = t.startsWith("data:image") ? "img" : "video";
+    let el = document.createElement(tag);
+    el.src = t;
+    if (tag === "video") el.controls = true;
+    el.style.maxWidth = "200px";
+    div.appendChild(el);
   } else {
-    el.textContent = content;
+    div.textContent = t;
   }
-  messagesDiv.appendChild(el);
-  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+  messages.appendChild(div);
+  messages.scrollTop = messages.scrollHeight;
 }
 
-function extractRoomFromPath(){
-  const parts = window.location.pathname.split('/').filter(Boolean);
-  for(let i=0;i<parts.length-0;i++){
-    if(parts[i].toLowerCase()==='room' && parts[i+1]) return parts[i+1];
-  }
-  return null;
-}
-function makeRoomLink(id){
-  let base = location.origin + location.pathname;
-  base = base.replace(/index\.html$/,'').replace(/\/$/,'');
-  return base + '/room/' + encodeURIComponent(id);
-}
+// Messaging firebase
+const chatRef = () => db.ref("chat/" + roomId);
 
-/* =============== MEDIA & PC =============== */
-async function startLocalMedia(mode='user'){
-  try{
-    const constraints = {
-      audio: true,
-      video: { facingMode: mode, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
+sendBtn.onclick = () => {
+  let txt = msgText.value.trim();
+  if (txt) {
+    chatRef().push({ msg: txt });
+    addMsg(txt, "sent");
+    msgText.value = "";
+  }
+
+  let f = fileInput.files[0];
+  if (f) {
+    let r = new FileReader();
+    r.onload = () => {
+      chatRef().push({ msg: r.result });
+      addMsg(r.result, "sent");
     };
-    const s = await navigator.mediaDevices.getUserMedia(constraints);
-    localStream = s;
-    localVideo.srcObject = s;
-    return s;
-  }catch(err){
-    console.error('getUserMedia error', err);
-    alert('Camera/Microphone access required. Error: ' + (err.message || err));
-    throw err;
+    r.readAsDataURL(f);
+    fileInput.value = "";
   }
-}
+};
 
-function createPeerConnection(){
-  const config = {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-      { urls: 'stun:stun1.l.google.com:19302' }
-    ]
-  };
-  const _pc = new RTCPeerConnection(config);
-
-  if(localStream) localStream.getTracks().forEach(t => _pc.addTrack(t, localStream));
-
-  _pc.ontrack = e => {
-    remoteVideo.srcObject = e.streams[0];
-    // try to hint receiver preferences (if supported)
-    try {
-      const receivers = _pc.getReceivers();
-      // nothing enforced, but kept for future tweaks
-    } catch(e){}
-  };
-
-  _pc.onicecandidate = e => {
-    if(e.candidate && roomRef){
-      const obj = { from: isHost ? 'host' : 'guest', candidate: e.candidate.toJSON(), ts: Date.now() };
-      roomRef.child('candidates').push(obj).catch(console.error);
-    }
-  };
-
-  _pc.onconnectionstatechange = () => {
-    console.log('pc state', _pc.connectionState);
-    if(_pc.connectionState === 'connected') connected = true;
-    if(['disconnected','failed','closed'].includes(_pc.connectionState)) {
-      console.warn('PC state', _pc.connectionState);
-    }
-  };
-
-  _pc.onnegotiationneeded = async () => {
-    try{
-      // attempt to set sender parameters (bitrate) for smoother video
-      const senders = _pc.getSenders();
-      for(const s of senders){
-        if(s.track && s.track.kind === 'video' && s.setParameters){
-          const p = s.getParameters();
-          if(!p.encodings || p.encodings.length === 0) p.encodings = [{}];
-          p.encodings[0].maxBitrate = 700 * 1000; // 700 kbps, browser may ignore
-          await s.setParameters(p).catch(()=>{});
-        }
-      }
-    }catch(e){ console.warn('setParameters failed', e); }
-  };
-
-  return _pc;
-}
-
-/* =============== HOST FLOW =============== */
-hostBtn.addEventListener('click', async ()=>{
-  try{
-    roomId = pinInput.value.trim();
-    if(!roomId){ alert('Enter room id (1008)'); return; }
-    isHost = true;
-
-    const metaSnap = await db.ref('rooms/'+roomId+'/meta').get();
-    if(metaSnap.exists()){
-      alert('Room already exists. If you want to join, use Join.');
-      return;
-    }
-
-    await startLocalMedia('user');
-    pc = createPeerConnection();
-
-    roomRef = db.ref('rooms/'+roomId);
-    await roomRef.child('meta').set({ host: true, createdAt: Date.now() });
-
-    // listen chat for host immediately
-    listenChat();
-
-    // listen for answer from guest
-    const ansRef = roomRef.child('answer');
-    const ansHandler = ansRef.on('value', async snap=>{
-      const ans = snap.val();
-      if(ans && pc && pc.signalingState !== 'closed'){
-        try{ await pc.setRemoteDescription(new RTCSessionDescription(ans)); console.log('Host set remote answer'); }catch(e){ console.warn(e); }
-      }
-    });
-    listenRefs.push({ref: ansRef, handler: ansHandler});
-
-    // listen for guest candidates
-    const candRef = roomRef.child('candidates');
-    const candHandler = candRef.on('child_added', async snap=>{
-      const val = snap.val();
-      if(val && val.from === 'guest' && val.candidate){
-        try{ await pc.addIceCandidate(val.candidate); }catch(e){ console.warn('addIce err', e); }
-      }
-    });
-    listenRefs.push({ref: candRef, handler: candHandler});
-
-    // create offer
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    await roomRef.child('offer').set(offer.toJSON());
-
-    roomLinkInput.value = makeRoomLink(roomId);
-    alert('Room created. Share link or tell guest to open the same URL. PIN = ' + roomId);
-  }catch(err){
-    console.error('Host error', err); alert('Error creating room: ' + (err.message||err));
-  }
+chatRef().on("child_added", snap => {
+  addMsg(snap.val().msg, "received");
 });
 
-/* =============== JOIN FLOW =============== */
-joinBtn.addEventListener('click', async ()=>{
-  try{
-    roomId = pinInput.value.trim();
-    if(!roomId){ alert('Enter room id (1008)'); return; }
+// ----------------------------
+// Controls
+// ----------------------------
+switchBtn.onclick = async () => {
+  facing = (facing === "user") ? "environment" : "user";
 
-    roomRef = db.ref('rooms/'+roomId);
-    const metaSnap = await roomRef.child('meta').get();
-    if(!metaSnap.exists()){
-      alert('Room not found. Ask host to create the room first.');
-      return;
-    }
-    const guestSnap = await roomRef.child('meta/guestJoined').get();
-    if(guestSnap.exists() && guestSnap.val() === true){
-      alert('Room already full.');
-      return;
-    }
+  localStream.getTracks().forEach(t => t.stop());
+  await startCamera();
 
-    await startLocalMedia('user');
-    pc = createPeerConnection();
+  let sender = pc.getSenders().find(s => s.track.kind === "video");
+  sender.replaceTrack(localStream.getVideoTracks()[0]);
+};
 
-    // read offer
-    const offerSnap = await roomRef.child('offer').get();
-    if(!offerSnap.exists()){
-      // fallback: watch for offer (host may create after)
-      await watchOfferAndAutoAnswer();
-      roomLinkInput.value = makeRoomLink(roomId);
-      alert('Waiting for host to create offer. Host should click Host.');
-      return;
-    }
-    const offer = offerSnap.val();
-    await pc.setRemoteDescription(new RTCSessionDescription(offer));
+muteBtn.onclick = () => {
+  isMuted = !isMuted;
+  localStream.getAudioTracks()[0].enabled = !isMuted;
+  muteBtn.textContent = isMuted ? "🔇" : "🎤";
+};
 
-    // answer
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    await roomRef.child('answer').set(answer.toJSON());
-
-    // mark guest joined
-    await roomRef.child('meta/guestJoined').set(true);
-
-    // listen host candidates
-    const candRef = roomRef.child('candidates');
-    const candHandler = candRef.on('child_added', async snap=>{
-      const val = snap.val();
-      if(val && val.from === 'host' && val.candidate){
-        try{ await pc.addIceCandidate(val.candidate); }catch(e){ console.warn('addIce err', e); }
-      }
-    });
-    listenRefs.push({ref: candRef, handler: candHandler});
-
-    // listen chat
-    listenChat();
-
-    roomLinkInput.value = makeRoomLink(roomId);
-    alert('Joined room. Connecting...');
-  }catch(err){
-    console.error('Join error', err); alert('Error joining: ' + (err.message||err));
-  }
-});
-
-/* =============== WATCH OFFER AUTOREPLY (fallback) =============== */
-async function watchOfferAndAutoAnswer(){
-  if(!roomRef) return;
-  const offerRef = roomRef.child('offer');
-  const handler = offerRef.on('value', async snap=>{
-    const offer = snap.val();
-    if(offer && pc){
-      try{
-        await pc.setRemoteDescription(new RTCSessionDescription(offer));
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await roomRef.child('answer').set(answer.toJSON());
-        await roomRef.child('meta/guestJoined').set(true);
-      }catch(e){ console.warn('watchOffer error', e); }
-    }
-  });
-  listenRefs.push({ref: offerRef, handler});
-}
-
-/* =============== CHAT & FILES =============== */
-function listenChat(){
-  if(!roomRef) return;
-  const chatRef = roomRef.child('chat');
-  const handler = chatRef.on('child_added', snap=>{
-    const val = snap.val();
-    if(!val) return;
-    const mine = (val.sender === (isHost ? 'host' : 'guest'));
-    if(val.type === 'text'){
-      addMessage(val.content, mine);
-    } else if(val.type === 'file'){
-      addMessage(val.data, mine, val.fileType);
-    }
-  });
-  listenRefs.push({ref: chatRef, handler});
-}
-async function sendChat(){
-  const txt = textInput.value.trim();
-  const f = fileInput.files[0];
-  if(txt){
-    const obj = { type:'text', content: txt, sender: isHost? 'host' : 'guest', ts: Date.now() };
-    await roomRef.child('chat').push(obj);
-    addMessage(txt, true);
-    textInput.value = '';
-  }
-  if(f){
-    const MAX = 8 * 1024 * 1024; // 8 MB
-    if(f.size > MAX){ alert('File too large (max 8MB)'); return; }
-    const reader = new FileReader();
-    reader.onload = async ()=> {
-      const dataUrl = reader.result;
-      const obj = { type:'file', data: dataUrl, fileType: f.type, sender: isHost? 'host' : 'guest', ts: Date.now() };
-      await roomRef.child('chat').push(obj);
-      addMessage(dataUrl, true, f.type);
-    };
-    reader.readAsDataURL(f);
-    fileInput.value = '';
-  }
-}
-sendBtn.addEventListener('click', sendChat);
-textInput.addEventListener('keydown', e=>{ if(e.key==='Enter') sendChat(); });
-
-/* =============== CONTROLS =============== */
-micBtn.addEventListener('click', ()=>{
-  if(!localStream) return;
-  muted = !muted;
-  localStream.getAudioTracks().forEach(t=> t.enabled = !muted);
-  micBtn.textContent = muted ? '🔇 Unmute' : '🎤 Mute';
-});
-speakerBtn.addEventListener('click', ()=>{
+speakerBtn.onclick = () => {
   speakerOn = !speakerOn;
   remoteVideo.muted = !speakerOn;
-  speakerBtn.textContent = speakerOn ? '🔊 Speaker' : '🔈 Off';
-});
-flipBtn.addEventListener('click', async ()=>{
-  if(!localStream) return;
-  try{
-    const track = localStream.getVideoTracks()[0];
-    const cur = (track.getSettings && track.getSettings().facingMode) || facing;
-    const newFacing = cur === 'user' ? 'environment' : 'user';
-    localStream.getTracks().forEach(t=> t.stop());
-    facing = newFacing;
-    await startLocalMedia(facing);
-    if(pc){
-      const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
-      if(sender && localStream.getVideoTracks()[0]) sender.replaceTrack(localStream.getVideoTracks()[0]);
-    }
-  }catch(e){ console.warn('flip error', e); }
-});
-endBtn.addEventListener('click', async ()=>{
-  try{ if(pc) pc.close(); }catch(e){}
-  try{ if(localStream) localStream.getTracks().forEach(t=>t.stop()); }catch(e){}
-  if(isHost && roomRef){
-    try{ await roomRef.remove(); }catch(e){}
-  } else if(roomRef){
-    try{ await roomRef.child('meta/guestJoined').remove(); }catch(e){}
-  }
-  // remove db listeners
-  listenRefs.forEach(o=>{ try{ if(o.ref && o.handler) o.ref.off('child_added', o.handler); }catch(e){} });
-  setTimeout(()=> location.reload(), 200);
-});
+  speakerBtn.textContent = speakerOn ? "🔊" : "🔈";
+};
 
-/* =============== PIP swap & draggable =============== */
-localVideo.addEventListener('click', ()=>{
-  const isMin = localVideo.classList.contains('min');
-  if(isMin){ localVideo.classList.remove('min'); remoteVideo.classList.remove('small'); }
-  else{ localVideo.classList.add('min'); remoteVideo.classList.add('small'); }
-});
-remoteVideo.addEventListener('click', ()=>{
-  const isSmall = remoteVideo.classList.contains('small');
-  if(isSmall){ remoteVideo.classList.remove('small'); localVideo.classList.remove('min'); }
-  else{ remoteVideo.classList.add('small'); localVideo.classList.add('min'); }
-});
-let dragging=false, offX=0, offY=0;
-localVideo.addEventListener('pointerdown', e=>{
-  dragging=true; try{ localVideo.setPointerCapture(e.pointerId); }catch(e){}
-  const r = localVideo.getBoundingClientRect();
-  offX = e.clientX - r.left; offY = e.clientY - r.top;
-});
-window.addEventListener('pointermove', e=>{
-  if(!dragging) return;
-  const x = e.clientX - offX, y = e.clientY - offY;
-  const pad = 8;
-  const maxX = window.innerWidth - localVideo.offsetWidth - pad;
-  const maxY = window.innerHeight - localVideo.offsetHeight - pad;
-  localVideo.style.left = Math.max(pad, Math.min(maxX, x)) + 'px';
-  localVideo.style.top = Math.max(pad+60, Math.min(maxY, y)) + 'px';
-});
-window.addEventListener('pointerup', ()=>dragging=false);
+endBtn.onclick = () => location.reload();
 
-/* =============== OFFER WATCH & CANDIDATE SAFEGUARDS =============== */
-async function safeAddIce(candidate){
-  try{ await pc.addIceCandidate(candidate); }catch(e){ console.warn('safeAddIce failed', e); }
-}
+localVideo.onclick = () => localVideo.classList.toggle("small");
+</script>
 
-/* =============== WATCH OFFER FOR LATE JOINERS =============== */
-(function initFromUrl(){
-  const r = extractRoomFromPath();
-  if(r){
-    pinInput.value = r;
-    roomLinkInput.value = makeRoomLink(r);
-  }
-})();
-
-/* =============== COPY LINK =============== */
-copyLinkBtn.addEventListener('click', ()=>{
-  if(roomLinkInput.value) navigator.clipboard.writeText(roomLinkInput.value).then(()=> {
-    copyLinkBtn.textContent='Copied';
-    setTimeout(()=> copyLinkBtn.textContent='Copy Link',1200);
-  });
-});
-
-/* =============== CLEANUP ON UNLOAD ====
+</body>
+</html>
